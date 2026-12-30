@@ -1,0 +1,6 @@
+# backups das particoes (grandes demais p/ GitHub) e logs
+*.img
+*.log
+# clone externo e binarios do exploit
+bosch_headunit_root/
+flash/
