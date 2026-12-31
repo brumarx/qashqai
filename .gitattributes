@@ -1,0 +1,12 @@
+# Scripts e fontes que correm no Linux (head unit / skywalker) têm de manter
+# fins-de-linha LF, mesmo quando editados no Windows — CRLF parte o
+# #!/bin/sh ("bad interpreter").
+*.sh    text eol=lf
+*.go    text eol=lf
+*.script text eol=lf
+default.script text eol=lf
+
+# Imagens e bundles tratados como binário (sem conversão de fim-de-linha).
+*.ext2  binary
+*.img   binary
+*.pem   -text
