@@ -1,6 +1,20 @@
-# backups das particoes (grandes demais p/ GitHub) e logs
+# imagens raw duplicadas e logs
 *.img
 *.log
-# clone externo e binarios do exploit
+
+# clone externo do writeup publico (nao e nosso)
 bosch_headunit_root/
-flash/
+
+# backup das particoes eMMC (local; grande demais p/ GitHub)
+headunit_backup/*.img
+
+# pasta flash: versionar so as imagens ext2 (teste + final) e o README
+flash/*
+!flash/*.ext2
+!flash/README.md
+
+# binario compilado do proxy (reconstruir com proxy/build.sh)
+proxy/qashqai-proxy
+proxy/qashqai-proxy.exe
+# diagnostico descartavel
+diag/

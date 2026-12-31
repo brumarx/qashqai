@@ -81,12 +81,22 @@ ANDROID (tethering BT) ──► RÁDIO
 - OBD-II a sério (motor/DTC) exige a porta OBD-II (dongle ELM327 escondido sob o tablier).
 
 ## 8. Roteiro faseado
-- **Fase 0** — Backup das 3 partições + md5. (p1, p3 ✅; p2 em curso)
-- **Fase 1** — Internet por Bluetooth PAN (`pand`) + proxy Go + provar 1 pedido.
-- **Fase 2** — Reviver "Online Search" → procurar lugar → enviar para o carro.
-- **Fase 3** — Trânsito + apps novas (tempo, rádio-internet).
-- **Fase 4** — Navegação tipo-Waze (Via B), após teste de fluidez.
-- **Lateral** — Computador de bordo via engenharia reversa do `nemid`.
+- **Fase 0** ✅ — Backup das 3 partições + md5 (p1/p2/p3 verificadas).
+- **Root** ✅ — SSH root passwordless por Ethernet, persistente no boot.
+- **Fase 1** ✅ — Internet por Bluetooth PAN (`pand`) persistente **+ proxy TLS
+  em Go a correr no rádio, provado com pedidos HTTPS reais** (open-meteo).
+  O proxy embute um CA bundle e usa um toolchain Go patchado (ver `proxy/`).
+- **Fase 2** ⏳ (a seguir, desbloqueada) — Reviver "Online Search" → procurar
+  lugar pelo proxy → enviar para a navegação nativa (`huNavSetDestination`).
+- **Fase 3** ⏳ — Trânsito + apps novas (tempo, rádio-internet).
+- **Fase 4** ⏳ — Navegação tipo-Waze (Via B), após teste de fluidez.
+- **Lateral** ⏳ — Computador de bordo via engenharia reversa do `nemid`.
+
+### Nota de portabilidade (Go no kernel 2.6.34/armv6)
+O kernel não tem `accept4`(366) nem `socketcall`(102), só `accept`(285) direto;
+o Go moderno usa `accept4` sem fallback, por isso o binário arrancava mas não
+aceitava ligações. Resolvido com um patch cirúrgico ao toolchain
+(`proxy/patch-go.sh`) + CA bundle embutido. Detalhe em `proxy/README.md`.
 
 ## 9. Backups (locais, NÃO vão para o GitHub — grandes)
 `C:\qashqai\headunit_backup\` : `mmcblk0p1.img` (rootfs), `mmcblk0p3.img` (dynamic),

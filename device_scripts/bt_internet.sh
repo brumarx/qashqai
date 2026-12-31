@@ -16,3 +16,7 @@ iptables -I INPUT  1 -i bnep0 -j ACCEPT
 # Motor que liga/mantém o PAN e o IP, totalmente destacado
 # (stdio em /dev/null + nohup) para não prender o arranque nem a sessão.
 nohup /var/opt/bosch/dynamic/net_watch.sh >/dev/null 2>&1 </dev/null &
+
+# Proxy TLS em loopback (gateway HTTPS moderno p/ as apps web). Também
+# destacado e auto-reparável. Não precisa da rede para arrancar.
+nohup /var/opt/bosch/dynamic/proxy_run.sh >/dev/null 2>&1 </dev/null &

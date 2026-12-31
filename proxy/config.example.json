@@ -1,0 +1,12 @@
+{
+  "addr": "127.0.0.1:8099",
+  "upstream_timeout_sec": 20,
+  "routes": [
+    { "prefix": "/w/",   "upstream": "https://api.open-meteo.com/" },
+    { "prefix": "/geo/", "upstream": "https://geocoding-api.open-meteo.com/" }
+  ],
+  "fetch_allow": [
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com"
+  ]
+}
