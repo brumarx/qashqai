@@ -1,0 +1,55 @@
+/* Qashqai Nav — ecrã 800x480, táctil, tema escuro */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; width: 800px; height: 480px;
+  overflow: hidden; background: #111; color: #eee;
+  font-family: Arial, "BoschJevaSans", sans-serif; font-size: 18px;
+  -webkit-user-select: none; user-select: none;
+}
+#map { position: absolute; top: 0; left: 0; width: 800px; height: 480px; background: #223; }
+
+/* painel de pesquisa (esquerda) */
+#panel {
+  position: absolute; top: 10px; left: 10px; width: 300px; z-index: 1000;
+}
+#searchbar { display: block; }
+#q {
+  width: 198px; height: 44px; font-size: 20px; padding: 4px 8px;
+  border: 0; border-radius: 6px; vertical-align: top;
+}
+#go {
+  width: 92px; height: 44px; font-size: 18px; margin-left: 4px;
+  border: 0; border-radius: 6px; background: #2b6; color: #fff;
+}
+#results { margin-top: 6px; }
+.res {
+  background: rgba(0,0,0,0.75); padding: 10px; margin-bottom: 4px;
+  border-radius: 6px; line-height: 1.2;
+}
+.res .nm { font-weight: bold; }
+.res .ad { font-size: 14px; color: #bbb; }
+#routeinfo {
+  margin-top: 6px; background: rgba(0,40,0,0.8); padding: 10px;
+  border-radius: 6px; display: none;
+}
+
+/* botões (direita) */
+#buttons { position: absolute; right: 10px; top: 10px; z-index: 1000; }
+#buttons button {
+  display: block; width: 60px; height: 60px; margin-bottom: 8px;
+  font-size: 28px; border: 0; border-radius: 8px;
+  background: rgba(0,0,0,0.75); color: #fff;
+}
+#loc { font-size: 16px; }
+
+/* estado / performance */
+#status {
+  position: absolute; left: 10px; bottom: 8px; z-index: 1000;
+  background: rgba(0,0,0,0.7); padding: 4px 10px; border-radius: 6px;
+  font-size: 14px; color: #9cf;
+}
+#perf {
+  position: absolute; right: 10px; bottom: 8px; z-index: 1000;
+  background: rgba(0,0,0,0.7); padding: 4px 10px; border-radius: 6px;
+  font-size: 14px; color: #fc9;
+}

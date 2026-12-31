@@ -18,3 +18,6 @@ proxy/qashqai-proxy
 proxy/qashqai-proxy.exe
 # diagnostico descartavel
 diag/
+
+# binarios nativos puxados p/ RE offline (grandes, proprietarios)
+reverse/

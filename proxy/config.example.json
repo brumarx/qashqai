@@ -2,11 +2,15 @@
   "addr": "127.0.0.1:8099",
   "upstream_timeout_sec": 20,
   "routes": [
-    { "prefix": "/w/",   "upstream": "https://api.open-meteo.com/" },
-    { "prefix": "/geo/", "upstream": "https://geocoding-api.open-meteo.com/" }
+    { "prefix": "/w/",     "upstream": "https://api.open-meteo.com/" },
+    { "prefix": "/geo/",   "upstream": "https://geocoding-api.open-meteo.com/" },
+    { "prefix": "/tiles/", "upstream": "https://tile.openstreetmap.org/" },
+    { "prefix": "/osrm/",  "upstream": "https://router.project-osrm.org/" }
   ],
   "fetch_allow": [
     "api.open-meteo.com",
-    "geocoding-api.open-meteo.com"
+    "geocoding-api.open-meteo.com",
+    "tile.openstreetmap.org",
+    "router.project-osrm.org"
   ]
 }

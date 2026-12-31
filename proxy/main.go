@@ -78,12 +78,18 @@ func defaultConfig() Config {
 			// Proof-of-life upstream: open-meteo needs no API key and speaks
 			// modern TLS. e.g. GET /w/v1/forecast?latitude=..&longitude=..&current=temperature_2m
 			{Prefix: "/w/", Upstream: "https://api.open-meteo.com/"},
-			// Geocoding for "Online Search" (free, no key).
+			// Geocoding for search (free, no key).
 			{Prefix: "/geo/", Upstream: "https://geocoding-api.open-meteo.com/"},
+			// Map tiles for the nav app (OSM raster). /tiles/{z}/{x}/{y}.png
+			{Prefix: "/tiles/", Upstream: "https://tile.openstreetmap.org/"},
+			// Routing (no key; no live traffic). /osrm/route/v1/driving/{lon,lat};{lon,lat}?...
+			{Prefix: "/osrm/", Upstream: "https://router.project-osrm.org/"},
 		},
 		FetchAllow: []string{
 			"api.open-meteo.com",
 			"geocoding-api.open-meteo.com",
+			"tile.openstreetmap.org",
+			"router.project-osrm.org",
 		},
 		UpstreamTimeoutSec: 20,
 	}

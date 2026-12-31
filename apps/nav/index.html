@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=800, height=480, user-scalable=no">
+<title>Qashqai Nav</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="panel">
+  <div id="searchbar">
+    <input id="q" type="text" placeholder="Procurar lugar...">
+    <button id="go">Procurar</button>
+  </div>
+  <div id="results"></div>
+  <div id="routeinfo"></div>
+</div>
+
+<div id="status">a iniciar...</div>
+<div id="perf"></div>
+
+<div id="buttons">
+  <button id="zin">+</button>
+  <button id="zout">&minus;</button>
+  <button id="loc">GPS</button>
+</div>
+
+<script src="vendor/leaflet.js"></script>
+<!-- cliente socket.io servido pelo HUP (só existe no rádio; falha benigna fora dele) -->
+<script src="http://127.0.0.1:8090/socket.io/socket.io.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
