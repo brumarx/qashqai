@@ -86,10 +86,22 @@ ANDROID (tethering BT) ──► RÁDIO
 - **Fase 1** ✅ — Internet por Bluetooth PAN (`pand`) persistente **+ proxy TLS
   em Go a correr no rádio, provado com pedidos HTTPS reais** (open-meteo).
   O proxy embute um CA bundle e usa um toolchain Go patchado (ver `proxy/`).
-- **Fase 2** ⏳ (a seguir, desbloqueada) — Reviver "Online Search" → procurar
-  lugar pelo proxy → enviar para a navegação nativa (`huNavSetDestination`).
-- **Fase 3** ⏳ — Trânsito + apps novas (tempo, rádio-internet).
-- **Fase 4** ⏳ — Navegação tipo-Waze (Via B), após teste de fluidez.
+- **Fase 2** ⚠️ (investigada, parqueada) — Enviar destino para a navegação nativa
+  (`huNavSetDestination`): PROVADO que injetamos o destino e o nav nativo faz ACK
+  (`aqNavSetDestinationStatus`), mas **nada muda visivelmente** e o nav nativo não
+  re-expõe rota/destino ao socket.io. Rumo mudou para **nav própria** (ver Fase 4).
+- **Fase 3** ✅ (construídas, por testar no rádio) — Apps web novas no ecrã central:
+  **Tempo** (open-meteo), **Home** (launcher), **Estado** (diagnóstico do proxy).
+  Proxy ganhou rotas de **tiles** (OSM) e **routing** (OSRM), testadas de ponta a
+  ponta. Ver `apps/`.
+- **Fase 4** 🟡 (construída; falta *gate*) — Navegação moderna própria no ecrã
+  central: mapa Leaflet + pesquisa + rota + **guia curva-a-curva (seta + distância
+  + voz)** + simulação de bancada. Falta validar a **fluidez do QtWebKit** no carro
+  e o adaptador de **trânsito ao vivo** (TomTom; proxy já preparado com injeção de
+  chave). Ver `apps/nav/`.
+- **Pesquisa** 🔬 — Setas no **painel do condutor**: viabilidade estudada
+  offline (bus fechado CCA, filas OSAL não autenticadas, `SourceApp` spoofável).
+  Veredicto *go* mas difícil e com risco. Ver `docs/cca-nav-ipc.md`.
 - **Lateral** ⏳ — Computador de bordo via engenharia reversa do `nemid`.
 
 ### Nota de portabilidade (Go no kernel 2.6.34/armv6)

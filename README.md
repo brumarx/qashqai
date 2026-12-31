@@ -20,9 +20,11 @@ moderno** e, por cima disso, **apps e navegação atuais** — com tudo a correr
 | — | **Root** por SSH sobre Ethernet (passwordless, `uid=0`) | ✅ feito |
 | Fase 1 | **Internet** por Bluetooth PAN (tethering Android) + persistência no boot | ✅ feito e validado por reboot |
 | Fase 1 | **Proxy TLS** (gateway HTTPS moderno) a correr no rádio + persistência | ✅ **feito e provado no carro** |
-| Fase 2 | Reviver "Online Search" → procurar lugar → enviar p/ a navegação nativa | ⏳ a seguir (desbloqueado pelo proxy) |
-| Fase 3 | Apps novas (tempo, rádio-internet, trânsito) | ⏳ |
-| Fase 4 | Navegação tipo-Waze (rota + trânsito + TTS) | ⏳ (após teste de fluidez) |
+| Fase 1 | Rotas de **tiles de mapa** + **routing** + injeção de chave (trânsito) no proxy | ✅ feito, testado de ponta a ponta (sem carro) |
+| Fase 3 | Apps web novas: **Tempo**, **Home** (launcher), **Estado** (diagnóstico) | ✅ construídas (por testar no rádio) |
+| Fase 4 | **Navegação moderna** (mapa + pesquisa + rota + guia curva-a-curva + voz) | ✅ construída; falta o *gate* de fluidez no rádio |
+| Fase 4 | Trânsito ao vivo (TomTom) na nav | ⏳ proxy pronto; falta adaptador na app |
+| Pesquisa | Setas no **painel do condutor** via bus fechado CCA | 🔬 viabilidade estudada — *go* mas difícil ([docs](docs/cca-nav-ipc.md)) |
 | Lateral | Computador de bordo via reverse engineering do `nemid` | ⏳ |
 
 Plano completo e detalhado em **[PLANO.md](PLANO.md)**.
@@ -35,7 +37,7 @@ Plano completo e detalhado em **[PLANO.md](PLANO.md)**.
 ANDROID (tethering BT) ──► HEAD UNIT (Bosch lcn2kai, ARMv6, Linux 2.6.34)
                              ├─ pand → bnep0                 (internet, auto-reparável)
                              ├─ qashqai-proxy (Go, loopback) (termina TLS moderno)
-                             ├─ apps web (QtWebKit 4.7)       (editadas / novas)
+                             ├─ apps web (QtWebKit 4.7)       (nav, tempo, home, estado)
                              └─ ponte JSON → navegação nativa / BT / áudio / TTS
 ```
 
@@ -54,8 +56,10 @@ ANDROID (tethering BT) ──► HEAD UNIT (Bosch lcn2kai, ARMv6, Linux 2.6.34)
 | Pasta | Conteúdo |
 |---|---|
 | [`PLANO.md`](PLANO.md) | Inventário do hardware, a "ponte mágica" JS→nativo, e o roteiro faseado |
-| [`proxy/`](proxy/) | Gateway TLS em Go (fonte, build cross-ARMv6, CA bundle, README) |
-| [`device_scripts/`](device_scripts/) | Scripts que correm no rádio (internet BT + proxy, auto-reparáveis) |
+| [`proxy/`](proxy/) | Gateway TLS em Go (fonte, build cross-ARMv6, CA bundle, rotas de tiles/routing, README) |
+| [`apps/`](apps/) | Apps web para o ecrã central: nav, tempo, home, estado (QtWebKit 4.7 / ES5) |
+| [`docs/`](docs/) | Notas de reverse engineering (ex.: viabilidade das setas no painel via CCA) |
+| [`device_scripts/`](device_scripts/) | Scripts que correm no rádio (internet BT + proxy + deploy de apps, auto-reparáveis) |
 | [`flash/`](flash/) | Imagens ext2 do exploit de root (teste + final) |
 | `headunit_backup/` | Script de backup das partições (as imagens em si ficam locais) |
 | `bosch_headunit_root/` | Clone do writeup público (não versionado aqui) |
