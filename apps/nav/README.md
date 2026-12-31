@@ -48,6 +48,21 @@ ssh root@172.17.0.1 "mkdir -p $DEST"
 Para o **teste do gate** pode abrir-se a página diretamente no browser do rádio
 sem registar, apontando ao ficheiro em `public/nav/index.html`.
 
+## Guia curva-a-curva (no ecrã central)
+
+Ao escolher um destino, a app mostra um **banner de guia** no topo: seta grande
+da próxima manobra, distância e nome da rua, e **fala** a instrução (voz pela
+ponte TTS do HUP, `huTtsStartPlayback` — best-effort). As manobras vêm do OSRM
+(`steps=true`).
+
+- Com **GPS**, a guia avança sozinha ao aproximar-se de cada manobra (< 30 m).
+- **Sem carro / sem GPS**, toca na **seta** para correr/parar uma **simulação**
+  que anima o carro pela rota — serve para ver a guia a funcionar na bancada.
+- O **✕** no banner termina a guia.
+
+> Isto é o substituto realista para as setas do painel do condutor (que vêm do
+> nav embutido pelo bus fechado — ver `../../docs/cca-nav-ipc.md`).
+
 ## GPS (best-effort)
 
 O botão **GPS** tenta ler a posição pela ponte (socket.io `LocationEvent` →

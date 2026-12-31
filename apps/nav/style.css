@@ -42,6 +42,26 @@ html, body {
 }
 #loc { font-size: 16px; }
 
+/* banner de guia curva-a-curva (topo, centro) */
+#guide {
+  position: absolute; top: 10px; left: 320px; width: 320px; z-index: 1100;
+  background: rgba(10,30,20,0.92); border-radius: 10px; padding: 10px 12px;
+  display: none; /* visível só com rota ativa */
+}
+#guide #gicon {
+  float: left; font-size: 56px; line-height: 64px; width: 72px; text-align: center;
+  color: #6f6;
+}
+#guide #gtext { margin-left: 84px; }
+#guide #gdist { font-size: 34px; font-weight: bold; }
+#guide #gstreet { font-size: 18px; color: #cde; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#guide #gstop {
+  position: absolute; top: 6px; right: 8px; width: 34px; height: 34px;
+  border: 0; border-radius: 17px; background: rgba(255,255,255,0.15);
+  color: #fff; font-size: 22px; line-height: 34px; padding: 0;
+}
+
 /* estado / performance */
 #status {
   position: absolute; left: 10px; bottom: 8px; z-index: 1000;
