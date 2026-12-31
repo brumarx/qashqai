@@ -14,9 +14,27 @@
   var perfEl = document.getElementById("perf");
   function setStatus(s) { statusEl.innerHTML = s; }
 
+  // Mostra qualquer erro JS no próprio ecrã — sem isto, um erro silencioso
+  // deixa a página "presa" num estado antigo e nada se vê na consola do carro.
+  window.onerror = function (msg, url, line) {
+    setStatus("\u26A0\uFE0F erro JS: " + msg + " (L" + line + ")");
+    return false;
+  };
+
   // ---- mapa ----
   var map = L.map("map", { zoomControl: false, attributionControl: false })
              .setView(DEFAULT, 14);
+
+  // Se o #map tiver tamanho 0 (ou errado) no instante do L.map(), o Leaflet
+  // calcula a grelha de tiles mal e fica um quadrado preto / tiles cortados
+  // no fim. Forçar invalidateSize várias vezes apanha o layout tardio do
+  // shell do HMI (o container pode só ganhar o tamanho final depois).
+  function fixSize() { map.invalidateSize(false); }
+  fixSize();
+  setTimeout(fixSize, 300);
+  setTimeout(fixSize, 1000);
+  setTimeout(fixSize, 2500);
+  if (window.addEventListener) window.addEventListener("resize", fixSize, false);
 
   var tilesLoaded = 0, tilesErr = 0, tLoadStart = 0;
   var layer = L.tileLayer(PROXY + "/tiles/{z}/{x}/{y}.png", {
@@ -47,17 +65,97 @@
     if (dt > 0.2 && frames > 0) perfEl.innerHTML = Math.round(frames / dt) + " fps";
   });
 
-  // ---- HTTP helper (XHR, sem fetch) ----
+  // ---- HTTP helper ----
+  // A página carrega de file:// (não há servidor http para apps/); o
+  // QtWebKit antigo bloqueia a LEITURA da resposta de um XHR de file:// para
+  // http://127.0.0.1 (mesmo com CORS permissivo) — por isso /geo e /osrm
+  // davam "HTTP 0" mesmo o proxy respondendo bem. Como as imagens dos tiles
+  // não sofrem essa restrição, usamos o mesmo truque para JSON: um <script>
+  // (JSONP), que o proxy sabe envolver quando se pede ?callback=nome.
+  var jsonpN = 0;
   function getJSON(url, cb) {
-    var x = new XMLHttpRequest();
-    x.open("GET", url, true);
-    x.onreadystatechange = function () {
-      if (x.readyState !== 4) return;
-      if (x.status >= 200 && x.status < 300) { try { cb(null, JSON.parse(x.responseText)); } catch (e) { cb(e); } }
-      else cb(new Error("HTTP " + x.status));
+    var cbName = "qjsonp" + (jsonpN++) + "_" + (+new Date());
+    var sep = url.indexOf("?") >= 0 ? "&" : "?";
+    var script = document.createElement("script");
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      cleanup();
+      cb(new Error("timeout"));
+    }, 12000);
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[cbName] = function (data) {
+      if (done) return;
+      done = true;
+      cleanup();
+      cb(null, data);
     };
-    x.send();
+    script.onerror = function () {
+      if (done) return;
+      done = true;
+      cleanup();
+      cb(new Error("falha ao carregar"));
+    };
+    script.src = url + sep + "callback=" + cbName;
+    document.getElementsByTagName("head")[0].appendChild(script);
   }
+
+  // ---- teclado virtual próprio ----
+  // O HMI não tem API real para o teclado nativo (hmiEnableKeyboard é um
+  // stub morto na ponte: só regista log, não envia comando nenhum). As apps
+  // nativas desenham o próprio teclado; fazemos o mesmo aqui.
+  var kbdEl = document.getElementById("kbd");
+  var qInput = document.getElementById("q");
+  var KBD_ROWS = [
+    ["1","2","3","4","5","6","7","8","9","0"],
+    ["q","w","e","r","t","y","u","i","o","p"],
+    ["a","s","d","f","g","h","j","k","l","\u00E7"],
+    ["z","x","c","v","b","n","m","-","\u2190"]
+  ];
+  function buildKeyboard() {
+    kbdEl.innerHTML = "";
+    for (var r = 0; r < KBD_ROWS.length; r++) {
+      var row = document.createElement("div");
+      row.className = "krow";
+      var keys = KBD_ROWS[r];
+      for (var k = 0; k < keys.length; k++) {
+        (function (ch) {
+          var b = document.createElement("button");
+          b.innerHTML = (ch === "\u2190") ? "\u2190" : ch;
+          b.onclick = function (ev) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            if (ch === "\u2190") qInput.value = qInput.value.slice(0, -1);
+            else qInput.value += ch;
+          };
+          row.appendChild(b);
+        })(keys[k]);
+      }
+      kbdEl.appendChild(row);
+    }
+    var last = document.createElement("div");
+    last.className = "krow";
+    var sp = document.createElement("button");
+    sp.className = "space"; sp.innerHTML = "espaço";
+    sp.onclick = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); qInput.value += " "; };
+    var ok = document.createElement("button");
+    ok.className = "wide"; ok.innerHTML = "Procurar";
+    ok.onclick = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); hideKeyboard(); search(); };
+    var cl = document.createElement("button");
+    cl.className = "wide"; cl.innerHTML = "Fechar";
+    cl.onclick = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); hideKeyboard(); };
+    last.appendChild(sp); last.appendChild(ok); last.appendChild(cl);
+    kbdEl.appendChild(last);
+  }
+  function showKeyboard() { kbdEl.style.display = "block"; }
+  function hideKeyboard() { kbdEl.style.display = "none"; }
+  buildKeyboard();
+  qInput.onclick = function () { showKeyboard(); };
+  qInput.onfocus = function () { showKeyboard(); };
 
   // ---- pesquisa (geocoding) ----
   var resultsEl = document.getElementById("results");
@@ -217,6 +315,13 @@
 
   // ---- simulação (bancada, sem carro): anima o carro pela rota ----
   var simTimer = null, simI = 0;
+  function bearing(a, b) {
+    var toR = Math.PI / 180, toD = 180 / Math.PI;
+    var la1 = a[0] * toR, la2 = b[0] * toR, dLon = (b[1] - a[1]) * toR;
+    var y = Math.sin(dLon) * Math.cos(la2);
+    var x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLon);
+    return (Math.atan2(y, x) * toD + 360) % 360;
+  }
   function simStart() {
     if (!routeCoords.length) return;
     simStop(); simI = 0;
@@ -224,7 +329,8 @@
     simTimer = setInterval(function () {
       if (simI >= routeCoords.length) { simStop(); return; }
       var p = routeCoords[simI];
-      placeCar(p[0], p[1]);
+      var next = routeCoords[Math.min(simI + 3, routeCoords.length - 1)];
+      placeCar(p[0], p[1], true, bearing(p, next));
       updateByPosition(p[0], p[1]);
       simI += 3; // passo (densidade da geometria)
     }, 250);
@@ -232,46 +338,138 @@
   function simStop() { if (simTimer) { clearInterval(simTimer); simTimer = null; } }
   gicon.onclick = function () { if (simTimer) simStop(); else simStart(); };
 
-  function placeCar(lat, lon) {
+  // Seta estilo Waze (não um círculo simples): um divIcon rodado por CSS
+  // consoante o heading (direção) que o /pos (ou a simulação) nos dá.
+  function carIcon(heading) {
+    return L.divIcon({
+      className: "",
+      html: '<div style="width:0;height:0;' +
+        'border-left:10px solid transparent;border-right:10px solid transparent;' +
+        'border-bottom:22px solid #2b8fff;filter:drop-shadow(0 0 2px #fff);' +
+        'transform:rotate(' + (heading || 0) + 'deg);transform-origin:50% 60%;"></div>',
+      iconSize: [20, 22], iconAnchor: [10, 11]
+    });
+  }
+  function placeCar(lat, lon, recenter, heading) {
     if (carMarker) map.removeLayer(carMarker);
-    carMarker = L.circleMarker([lat, lon], { radius: 8, color: "#fff", fillColor: "#2b6", fillOpacity: 1 }).addTo(map);
-    map.panTo([lat, lon]);
+    carMarker = L.marker([lat, lon], { icon: carIcon(heading) }).addTo(map);
+    // recenter por omissão (simulação quer sempre); o polling de GPS real só
+    // centra na 1ª vez, para não "puxar" o mapa enquanto o utilizador o navega.
+    if (recenter !== false) map.panTo([lat, lon]);
   }
 
-  // ---- GPS (best-effort via ponte socket.io) ----
+  // ---- ponte socket.io: só usada para a voz (TTS); GPS vem do /pos ----
   var bridge = null;
   function connectBridge() {
     if (bridge || !window.io) return bridge;
     try {
       bridge = window.io.connect("http://127.0.0.1:8090");
-      bridge.on("aqNavInfoStatus", onNavInfo);
-      bridge.on("NavInfoData", onNavInfo);
     } catch (e) { bridge = null; }
     return bridge;
   }
-  function tryGps() {
-    setStatus("GPS: a tentar ler posição da ponte...");
-    if (!connectBridge()) { setStatus("GPS indisponível (sem socket.io)"); return; }
-    try { bridge.emit("LocationEvent", JSON.stringify({ locationType: 0 })); }
-    catch (e) { setStatus("GPS erro: " + e.message); }
+  // GPS real: o proxy expõe /pos lendo o log da ponte diretamente (a ponte
+  // socket.io recebe a posição mas nunca a reenvia à página — ver
+  // docs/cca-nav-ipc.md / README). Fazemos polling simples em vez de esperar
+  // por um evento que nunca chega.
+  // A posição segue-se sozinha desde o arranque (ver startGpsTracking() mais
+  // abaixo) — o botão GPS não "liga" nada, só força recentrar o mapa em ti.
+  var posPollTimer = null, firstGpsFix = true, forceRecenter = false;
+  function pollPos() {
+    getJSON(PROXY + "/pos", function (err, d) {
+      if (err || !d || !d.ok) {
+        setStatus(err ? ("GPS erro: " + err.message) : "GPS: sem posição ainda");
+        return;
+      }
+      var doRecenter = firstGpsFix || forceRecenter;
+      placeCar(d.lat, d.lon, doRecenter, d.heading);
+      firstGpsFix = false; forceRecenter = false;
+      if (steps.length) updateByPosition(d.lat, d.lon);
+      else setStatus("GPS: " + d.lat.toFixed(5) + ", " + d.lon.toFixed(5) +
+                     " (" + Math.round(d.age_sec) + "s)");
+    });
   }
-  function onNavInfo(d) {
-    if (typeof d === "string") { try { d = JSON.parse(d); } catch (e) { return; } }
-    var S = 11930464.711111;
-    var lat = (parseInt(d.s32Latitude, 10) - 0.5) / S, lon = (parseInt(d.s32Longitude, 10) - 0.5) / S;
-    if (!lat && !lon) { setStatus("GPS sem fixo"); return; }
-    placeCar(lat, lon);
-    if (steps.length) updateByPosition(lat, lon);
-    else setStatus("GPS: " + lat.toFixed(5) + ", " + lon.toFixed(5));
+  function startGpsTracking() {
+    if (posPollTimer) return;
+    pollPos();
+    posPollTimer = setInterval(pollPos, 4000);
+  }
+  function tryGps() { // botão: recentra já no carro
+    forceRecenter = true;
+    setStatus("GPS: a centrar...");
+    pollPos();
+    startGpsTracking();
   }
 
+  // ---- pan manual (botões) + teste de fluidez SEM depender de arrastar ----
+  // Se o ecrã táctil não gerar eventos de "mover" contínuos, o Leaflet nunca
+  // vê um drag. Os botões de seta deslocam o mapa de forma garantida, e o
+  // "testar fluidez" anima um pan programático e mede os fps reais do motor
+  // de desenho — sem precisar de tocar/arrastar.
+  function panBy(dx, dy) { map.panBy([dx, dy], { animate: false }); } // instantâneo: mais rápido que animar
+  function wireIfExists(id, fn) {
+    var el = document.getElementById(id);
+    if (el) el.onclick = fn;
+  }
+  wireIfExists("panUp", function () { panBy(0, -100); });
+  wireIfExists("panDown", function () { panBy(0, 100); });
+  wireIfExists("panLeft", function () { panBy(-100, 0); });
+  wireIfExists("panRight", function () { panBy(100, 0); });
+
+  var fluidTimer = null;
+  function testFluidez() {
+    if (fluidTimer) return;
+    var n = 0, t0 = +new Date(), frames2 = 0;
+    function raf() { frames2++; if (window.requestAnimationFrame) requestAnimationFrame(raf); }
+    if (window.requestAnimationFrame) requestAnimationFrame(raf);
+    fluidTimer = setInterval(function () {
+      panBy((n % 2 === 0) ? 60 : -60, 0);
+      n++;
+      if (n >= 10) {
+        clearInterval(fluidTimer); fluidTimer = null;
+        var dt = (+new Date() - t0) / 1000;
+        perfEl.innerHTML = Math.round(frames2 / dt) + " fps (teste)";
+        setStatus("teste de fluidez concluído");
+      }
+    }, 400);
+  }
+  wireIfExists("testFps", testFluidez);
+
+  // ---- diagnóstico de toque (temporário): conta eventos reais durante 5s,
+  // para saber se este ecrã sequer envia eventos de "mover" contínuos (o
+  // Leaflet precisa disso para arrastar; os taps/cliques já sabemos que sim).
+  function runTouchDiag() {
+    var counts = { touchstart: 0, touchmove: 0, touchend: 0, mousedown: 0, mousemove: 0, mouseup: 0, click: 0 };
+    var names = ["touchstart", "touchmove", "touchend", "mousedown", "mousemove", "mouseup", "click"];
+    var handlers = [];
+    var mapEl = document.getElementById("map");
+    for (var i = 0; i < names.length; i++) {
+      (function (n) {
+        var h = function () { counts[n]++; };
+        handlers.push([n, h]);
+        mapEl.addEventListener(n, h, false);
+      })(names[i]);
+    }
+    setStatus("diagnóstico: toca e arrasta no mapa agora (5s)...");
+    setTimeout(function () {
+      for (var j = 0; j < handlers.length; j++) mapEl.removeEventListener(handlers[j][0], handlers[j][1], false);
+      setStatus("toque: ts=" + counts.touchstart + " tm=" + counts.touchmove + " te=" + counts.touchend +
+                " · rato: md=" + counts.mousedown + " mm=" + counts.mousemove + " mu=" + counts.mouseup +
+                " · click=" + counts.click + " · ontouch=" + ("ontouchstart" in window));
+    }, 5000);
+  }
+  wireIfExists("testTouch", runTouchDiag);
+
   // ---- UI ----
-  document.getElementById("go").onclick = search;
+  wireIfExists("go", search); // botão antigo; só existe se o HTML o trouxer
   document.getElementById("q").onkeyup = function (e) { if (e.keyCode === 13) search(); };
   document.getElementById("zin").onclick = function () { map.zoomIn(); };
   document.getElementById("zout").onclick = function () { map.zoomOut(); };
   document.getElementById("loc").onclick = tryGps;
+  document.getElementById("reload").onclick = function () {
+    window.location.href = "index.html?_r=" + (+new Date());
+  };
 
   connectBridge();
-  setStatus("pronto — arrasta o mapa p/ testar fluidez");
+  startGpsTracking(); // segue a posição sozinho; não é preciso carregar em GPS
+  setStatus("pronto — usa as setas ou testa a fluidez");
 })();

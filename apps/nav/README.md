@@ -67,9 +67,17 @@ ponte TTS do HUP, `huTtsStartPlayback` — best-effort). As manobras vêm do OSR
 > Isto é o substituto realista para as setas do painel do condutor (que vêm do
 > nav embutido pelo bus fechado — ver `../../docs/cca-nav-ipc.md`).
 
-## GPS (best-effort)
+## GPS (confirmado a funcionar, via o proxy)
 
-O botão **GPS** tenta ler a posição pela ponte (socket.io `LocationEvent` →
-`huGetNavInfo`). A resposta `aqNavInfoStatus` pode **não** voltar ao socket.io
-(só ao log do HUP); se não vier, a app funciona na mesma, só sem o ponto do
-carro. A ler confirmar/ajustar quando testado no rádio.
+**Testado e validado no carro.** A app segue a posição **sozinha desde que
+abre** (faz *polling* a `GET /pos` no proxy a cada 4s) — não é preciso
+carregar em nada. O botão **GPS** serve só para **recentrar** o mapa em ti,
+caso te tenhas afastado a navegar manualmente.
+
+`/pos` lê a posição **diretamente do log da ponte**
+(`/tmp/logs/hupMsg.log`) — a ponte socket.io recebe `aqNavInfoStatus` mas
+**nunca a reenvia** à página (fica só no log), por isso não dá para usar o
+evento socket.io diretamente. `/pos` devolve `{ok, lat, lon, heading,
+age_sec}`; a posição é marcada no mapa com uma **seta rotativa** (direção =
+`heading`), e só recentra o mapa na primeira vez (ou quando se carrega em
+GPS) — para não "puxar" o mapa enquanto navegas nele manualmente.

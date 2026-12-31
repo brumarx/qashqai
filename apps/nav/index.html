@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=800, height=480, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Qashqai Nav</title>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -21,12 +21,15 @@
 
 <div id="panel">
   <div id="searchbar">
-    <input id="q" type="text" placeholder="Procurar lugar...">
-    <button id="go">Procurar</button>
+    <input id="q" type="text" placeholder="&#128269; Toque para procurar um lugar...">
   </div>
   <div id="results"></div>
   <div id="routeinfo"></div>
 </div>
+
+<!-- Teclado virtual próprio: o HMI não tem API real para o teclado nativo
+     (hmiEnableKeyboard é um stub morto na ponte), por isso desenhamos o nosso. -->
+<div id="kbd"></div>
 
 <div id="status">a iniciar...</div>
 <div id="perf"></div>
@@ -35,6 +38,20 @@
   <button id="zin">+</button>
   <button id="zout">&minus;</button>
   <button id="loc">GPS</button>
+  <button id="reload">&#8635;</button>
+</div>
+
+<!-- Pan manual: o ecrã pode não gerar eventos de arrasto contínuos, por
+     isso estas setas deslocam o mapa de forma garantida, por toque. -->
+<div id="pad">
+  <button id="panUp">&uarr;</button>
+  <div class="padrow">
+    <button id="panLeft">&larr;</button>
+    <button id="testFps" title="testar fluidez">&#9889;</button>
+    <button id="testTouch" title="diagnóstico de toque">&#128073;</button>
+    <button id="panRight">&rarr;</button>
+  </div>
+  <button id="panDown">&darr;</button>
 </div>
 
 <script src="vendor/leaflet.js"></script>

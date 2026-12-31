@@ -24,20 +24,104 @@ import (
 	"crypto/x509"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
+
+// dnsCache resolves upstream host names rarely and keeps the result, because
+// the head unit's Bluetooth-PAN DNS is slow and drops queries. Within the TTL a
+// name is served from cache; on a lookup failure the last good answer is reused
+// (stale-while-error), so map tiles keep loading even when DNS momentarily
+// times out. Pre-warmed at start so the first requests already have an IP.
+type dnsCache struct {
+	mu  sync.Mutex
+	m   map[string]dnsEntry
+	ttl time.Duration
+	r   *net.Resolver
+}
+
+type dnsEntry struct {
+	ips []string
+	at  time.Time
+}
+
+func newDNSCache(ttl time.Duration) *dnsCache {
+	return &dnsCache{m: make(map[string]dnsEntry), ttl: ttl, r: net.DefaultResolver}
+}
+
+func (c *dnsCache) lookup(ctx context.Context, host string) ([]string, error) {
+	c.mu.Lock()
+	e, ok := c.m[host]
+	c.mu.Unlock()
+	if ok && time.Since(e.at) < c.ttl {
+		return e.ips, nil
+	}
+	lctx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	ips, err := c.r.LookupHost(lctx, host)
+	if err != nil || len(ips) == 0 {
+		if ok {
+			return e.ips, nil // stale-while-error: reuse last good answer
+		}
+		if err == nil {
+			err = errors.New("no addresses for " + host)
+		}
+		return nil, err
+	}
+	c.mu.Lock()
+	c.m[host] = dnsEntry{ips: ips, at: time.Now()}
+	c.mu.Unlock()
+	return ips, nil
+}
+
+// warm pre-resolves the given hosts in the background, retrying over the flaky
+// link, so a cached IP is ready before the apps make their first requests.
+func (c *dnsCache) warm(hosts []string) {
+	for _, h := range hosts {
+		go func(host string) {
+			for i := 0; i < 40; i++ {
+				ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+				_, err := c.lookup(ctx, host)
+				cancel()
+				if err == nil {
+					return
+				}
+				time.Sleep(3 * time.Second)
+			}
+		}(h)
+	}
+}
+
+// upstreamHosts returns the unique host names of the configured routes.
+func upstreamHosts(routes []Route) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, r := range routes {
+		if u, err := url.Parse(r.Upstream); err == nil && u.Host != "" {
+			if h := u.Hostname(); !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+	}
+	return out
+}
 
 // caBundle is a current Mozilla CA root bundle, embedded so the proxy can
 // verify modern HTTPS certificates without relying on the head unit's own
@@ -75,6 +159,11 @@ type Config struct {
 	// InsecureSkipVerify disables upstream TLS certificate verification.
 	// Escape hatch only; the embedded CA bundle should make it unnecessary.
 	InsecureSkipVerify bool `json:"insecure_skip_verify"`
+	// NavLogPath is the HUP message log the GPS position is tailed from (the
+	// socket.io bridge receives aqNavInfoStatus but never re-emits it to web
+	// clients, so /pos reads the same notification straight from this log
+	// instead). Empty disables /pos.
+	NavLogPath string `json:"nav_log_path,omitempty"`
 }
 
 func defaultConfig() Config {
@@ -98,6 +187,7 @@ func defaultConfig() Config {
 			"router.project-osrm.org",
 		},
 		UpstreamTimeoutSec: 20,
+		NavLogPath:         "/tmp/logs/hupMsg.log",
 	}
 }
 
@@ -137,12 +227,30 @@ func main() {
 		tlsCfg.InsecureSkipVerify = true
 	}
 
+	dnsc := newDNSCache(30 * time.Minute)
+	dnsc.warm(upstreamHosts(cfg.Routes))
+	baseDialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
 		Proxy: nil, // never chain through an ambient proxy
-		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil || net.ParseIP(host) != nil {
+				return baseDialer.DialContext(ctx, network, addr)
+			}
+			ips, err := dnsc.lookup(ctx, host)
+			if err != nil {
+				return nil, err
+			}
+			var lastErr error
+			for _, ip := range ips {
+				conn, derr := baseDialer.DialContext(ctx, network, net.JoinHostPort(ip, port))
+				if derr == nil {
+					return conn, nil
+				}
+				lastErr = derr
+			}
+			return nil, lastErr
+		},
 		TLSClientConfig:       tlsCfg,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ForceAttemptHTTP2:     true,
@@ -157,10 +265,12 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", handleHealth(cfg))
+	posCache := startPosWatcher(cfg.NavLogPath, 1*time.Second)
+	mux.Handle("/pos", withJSONP(handlePos(posCache)))
 	if len(cfg.FetchAllow) > 0 {
 		mux.HandleFunc("/fetch", handleFetch(client, cfg.FetchAllow))
 	}
-	mux.Handle("/", newRouter(cfg.Routes, transport))
+	mux.Handle("/", withJSONP(newRouter(cfg.Routes, transport)))
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
@@ -373,6 +483,124 @@ func hostAllowed(host string, allow []string) bool {
 	return false
 }
 
+// posCache holds the last GPS fix tailed from the HUP message log. The
+// socket.io bridge receives aqNavInfoStatus notifications from the native
+// side but never re-emits them to web clients, so this reads the same
+// notification straight from the log file instead — no bridge needed.
+type posCache struct {
+	mu         sync.Mutex
+	lat        float64
+	lon        float64
+	heading    float64
+	have       bool
+	at         time.Time
+	lastOffset int64 // bytes of the log already scanned; avoids re-finding stale lines
+}
+
+// navInfoLineRe matches a single-line "receive notification: {...}" log
+// entry; the JSON itself is parsed afterwards.
+var navInfoLineRe = regexp.MustCompile(`receive notification: (\{.*\})`)
+
+// navCoordScale converts the head unit's fixed-point coordinate encoding to
+// degrees: degrees = (raw - 0.5) / navCoordScale (raw = round(deg*scale+0.5)).
+const navCoordScale = 11930464.711111
+
+func startPosWatcher(path string, interval time.Duration) *posCache {
+	pc := &posCache{}
+	if path == "" {
+		return pc
+	}
+	go func() {
+		for {
+			pc.poll(path)
+			time.Sleep(interval)
+		}
+	}()
+	return pc
+}
+
+func (pc *posCache) poll(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return
+	}
+	size := st.Size()
+	pc.mu.Lock()
+	start := pc.lastOffset
+	pc.mu.Unlock()
+	if start > size {
+		start = 0 // the log was rotated/truncated
+	}
+	const maxTail = 64 * 1024
+	if size-start > maxTail {
+		start = size - maxTail
+	}
+	if start >= size {
+		return // nothing new since the last poll
+	}
+	if _, err := f.Seek(start, io.SeekStart); err != nil {
+		return
+	}
+	buf, err := io.ReadAll(f)
+	if err != nil {
+		return
+	}
+	pc.mu.Lock()
+	pc.lastOffset = size
+	pc.mu.Unlock()
+	matches := navInfoLineRe.FindAllSubmatch(buf, -1)
+	for _, m := range matches {
+		var msg struct {
+			MethodName   string `json:"MethodName"`
+			S32Longitude string `json:"s32Longitude"`
+			S32Latitude  string `json:"s32Latitude"`
+			Heading      string `json:"Heading"`
+		}
+		if err := json.Unmarshal(m[1], &msg); err != nil || msg.MethodName != "aqNavInfoStatus" {
+			continue
+		}
+		rawLat, err1 := strconv.ParseFloat(msg.S32Latitude, 64)
+		rawLon, err2 := strconv.ParseFloat(msg.S32Longitude, 64)
+		if err1 != nil || err2 != nil || (rawLat == 0 && rawLon == 0) {
+			continue
+		}
+		hd, _ := strconv.ParseFloat(msg.Heading, 64)
+		pc.mu.Lock()
+		pc.lat = (rawLat - 0.5) / navCoordScale
+		pc.lon = (rawLon - 0.5) / navCoordScale
+		pc.heading = hd
+		pc.have = true
+		pc.at = time.Now()
+		pc.mu.Unlock()
+	}
+}
+
+func (pc *posCache) snapshot() (lat, lon, heading float64, age time.Duration, have bool) {
+	pc.mu.Lock()
+	defer pc.mu.Unlock()
+	return pc.lat, pc.lon, pc.heading, time.Since(pc.at), pc.have
+}
+
+func handlePos(pc *posCache) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		lat, lon, heading, age, have := pc.snapshot()
+		w.Header().Set("Content-Type", "application/json")
+		if !have {
+			_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "sem posição ainda"})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok": true, "lat": lat, "lon": lon, "heading": heading,
+			"age_sec": age.Seconds(),
+		})
+	}
+}
+
 // withCORS adds permissive CORS so QtWebKit XHR/fetch from the local apps is
 // never blocked, and answers preflight requests.
 func withCORS(next http.Handler) http.Handler {
@@ -385,6 +613,37 @@ func withCORS(next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+// withJSONP lets the page load JSON through a <script> tag instead of XHR,
+// when the request has ?callback=name. Needed because this QtWebKit loads the
+// apps from file:// (no local web server serves them) and old WebKit blocks a
+// file:// page from reading an XHR response to http://127.0.0.1 — even with
+// permissive CORS — while <script src> (like <img src> for tiles) is not
+// subject to that restriction. The callback param is stripped before
+// forwarding upstream, and the JSON response comes back as "name(<json>);".
+var jsonpCallbackRe = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
+
+func withJSONP(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cb := r.URL.Query().Get("callback")
+		if cb == "" || !jsonpCallbackRe.MatchString(cb) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		q := r.URL.Query()
+		q.Del("callback")
+		r.URL.RawQuery = q.Encode()
+
+		rec := httptest.NewRecorder()
+		next.ServeHTTP(rec, r)
+
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.WriteHeader(rec.Code)
+		_, _ = w.Write([]byte(cb + "("))
+		_, _ = w.Write(rec.Body.Bytes())
+		_, _ = w.Write([]byte(");"))
 	})
 }
 
