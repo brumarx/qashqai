@@ -1,0 +1,33 @@
+/* Qashqai Tempo — 800x480, tema escuro, táctil */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; width: 800px; height: 480px; overflow: hidden;
+  background: linear-gradient(160deg, #1b2a4a 0%, #0d1526 100%);
+  color: #eef3ff; font-family: Arial, "BoschJevaSans", sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+#top { padding: 12px; }
+#q { width: 240px; height: 44px; font-size: 20px; padding: 4px 10px; border: 0; border-radius: 6px; }
+#go, #gps { height: 44px; font-size: 18px; margin-left: 6px; border: 0; border-radius: 6px; background: #3a6; color: #fff; padding: 0 16px; }
+#gps { background: #46c; }
+#place { margin-left: 14px; font-size: 20px; color: #bcd; }
+
+#current { display: block; padding: 10px 24px; height: 180px; }
+#cicon { float: left; font-size: 120px; line-height: 150px; width: 160px; text-align: center; }
+#ctemp { float: left; font-size: 110px; line-height: 150px; font-weight: bold; margin-left: 10px; }
+#cdesc { float: left; margin-left: 30px; padding-top: 44px; }
+#cwx { font-size: 32px; }
+#cmeta { font-size: 20px; color: #bcd; margin-top: 10px; }
+
+#daily { clear: both; padding: 0 12px; }
+.day {
+  display: inline-block; width: 102px; height: 150px; vertical-align: top;
+  background: rgba(255,255,255,0.06); border-radius: 10px; margin: 4px;
+  text-align: center; padding-top: 10px;
+}
+.day .dn { font-size: 18px; color: #cde; }
+.day .di { font-size: 44px; margin: 6px 0; }
+.day .dmax { font-size: 24px; font-weight: bold; }
+.day .dmin { font-size: 20px; color: #9ab; }
+
+#status { position: absolute; left: 12px; bottom: 6px; font-size: 13px; color: #8ac; }

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=800, height=480, user-scalable=no">
+<title>Qashqai</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; width: 800px; height: 480px; overflow: hidden;
+  background: linear-gradient(160deg, #10203a, #060a14); color: #eef;
+  font-family: Arial, "BoschJevaSans", sans-serif; -webkit-user-select: none; }
+#hdr { padding: 20px 24px 6px; }
+#hdr h1 { margin: 0; font-size: 30px; font-weight: bold; }
+#hdr p { margin: 4px 0 0; color: #8ac; font-size: 15px; }
+#grid { padding: 10px 16px; }
+a.tile { display: inline-block; width: 234px; height: 150px; margin: 8px;
+  vertical-align: top; border-radius: 16px; text-decoration: none; color: #fff;
+  padding: 18px 20px; }
+a.tile .ic { font-size: 56px; }
+a.tile .nm { font-size: 26px; font-weight: bold; margin-top: 10px; }
+a.tile .sub { font-size: 14px; opacity: 0.85; margin-top: 4px; }
+.t-nav { background: linear-gradient(135deg, #1e6f4a, #114d33); }
+.t-wx  { background: linear-gradient(135deg, #2a5aa8, #1a3b70); }
+.t-net { background: linear-gradient(135deg, #7a3fa0, #4e2868); }
+#foot { position: absolute; bottom: 8px; left: 24px; color: #567; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="hdr">
+  <h1>Qashqai</h1>
+  <p>Apps modernas no ecrã central &middot; via proxy TLS local</p>
+</div>
+<div id="grid">
+  <a class="tile t-nav" href="../nav/index.html">
+    <div class="ic">\uD83D\uDDFA\uFE0F</div><div class="nm">Navegação</div>
+    <div class="sub">Mapa + pesquisa + rota</div>
+  </a>
+  <a class="tile t-wx" href="../weather/index.html">
+    <div class="ic">\u26C5</div><div class="nm">Tempo</div>
+    <div class="sub">Atual + 7 dias</div>
+  </a>
+  <a class="tile t-net" href="../net/index.html">
+    <div class="ic">\uD83D\uDCF6</div><div class="nm">Estado</div>
+    <div class="sub">Proxy &amp; ligação</div>
+  </a>
+</div>
+<div id="foot">proxy 127.0.0.1:8099</div>
+<script>
+// QtWebKit antigo pode não interpretar \uXXXX em HTML literal; injeta ícones via JS.
+(function(){
+  var ic = { "t-nav":"\uD83D\uDDFA\uFE0F", "t-wx":"\u26C5", "t-net":"\uD83D\uDCF6" };
+  var tiles = document.getElementsByClassName("tile");
+  for (var i=0;i<tiles.length;i++){
+    for (var k in ic){ if (tiles[i].className.indexOf(k)>=0){ tiles[i].getElementsByClassName("ic")[0].innerHTML = ic[k]; } }
+  }
+})();
+</script>
+</body>
+</html>
