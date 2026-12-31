@@ -18,8 +18,12 @@ Rotas usadas (ver [`../../proxy/`](../../proxy/)):
 | Pesquisa | `GET /geo/v1/search?name=...` → open-meteo geocoding |
 | Rota | `GET /osrm/route/v1/driving/{lon},{lat};{lon},{lat}` → OSRM |
 
-> OSRM (demo) **não tem trânsito ao vivo**. Para trânsito, trocar a rota por
-> TomTom/HERE (precisa de chave de API) — a fazer depois do *gate*.
+> OSRM (demo) **não tem trânsito ao vivo**. O proxy já tem a rota `/tt/` para o
+> TomTom com a chave injetada no servidor (ver `../../proxy/README.md`). Falta
+> **o adaptador na app**: trocar `routeTo()` para chamar
+> `/tt/routing/1/calculateRoute/{lat},{lon}:{lat},{lon}/json?traffic=true&instructionsType=text&language=pt-PT`
+> e converter a resposta do TomTom (legs/points/instructions) para o mesmo
+> formato que a guia usa (geometria + passos). A fazer depois do *gate*.
 
 ## Estrutura
 

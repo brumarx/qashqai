@@ -5,12 +5,14 @@
     { "prefix": "/w/",     "upstream": "https://api.open-meteo.com/" },
     { "prefix": "/geo/",   "upstream": "https://geocoding-api.open-meteo.com/" },
     { "prefix": "/tiles/", "upstream": "https://tile.openstreetmap.org/" },
-    { "prefix": "/osrm/",  "upstream": "https://router.project-osrm.org/" }
+    { "prefix": "/osrm/",  "upstream": "https://router.project-osrm.org/" },
+    { "prefix": "/tt/",    "upstream": "https://api.tomtom.com/", "key_param": "key", "key_env": "QASHQAI_TOMTOM_KEY" }
   ],
   "fetch_allow": [
     "api.open-meteo.com",
     "geocoding-api.open-meteo.com",
     "tile.openstreetmap.org",
-    "router.project-osrm.org"
+    "router.project-osrm.org",
+    "api.tomtom.com"
   ]
 }

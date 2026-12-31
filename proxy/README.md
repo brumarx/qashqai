@@ -77,6 +77,26 @@ Ver [`config.example.json`](config.example.json). Um ficheiro de config
 defaults). Opção `insecure_skip_verify` existe como escape, mas o CA bundle
 embutido deve tornar isso desnecessário.
 
+### Chave de API injetada no servidor (trânsito ao vivo)
+
+Uma rota pode injetar uma chave de API como parâmetro de query, lida de uma
+variável de ambiente — assim a chave **não** vai na app nem no repositório:
+
+```json
+{ "prefix": "/tt/", "upstream": "https://api.tomtom.com/",
+  "key_param": "key", "key_env": "QASHQAI_TOMTOM_KEY" }
+```
+
+Com isto, um pedido a `/tt/routing/1/calculateRoute/...` é reencaminhado para
+`https://api.tomtom.com/routing/1/calculateRoute/...&key=<valor de QASHQAI_TOMTOM_KEY>`.
+Definir a chave no ambiente do proxy (ex.: no `proxy_run.sh`):
+`export QASHQAI_TOMTOM_KEY=xxxx`. Se a variável estiver vazia, a rota funciona
+na mesma mas sem a chave (e é registado um aviso no arranque).
+
+> Isto prepara **trânsito ao vivo** (OSRM não tem). Falta o adaptador na app de
+> nav para o formato de resposta do TomTom (`calculateRoute` + `traffic=true`) —
+> ver `apps/nav/README.md`.
+
 ---
 
 ## Nota de portabilidade (o problema do kernel de 2015)

@@ -52,6 +52,12 @@ var caBundle []byte
 type Route struct {
 	Prefix   string `json:"prefix"`
 	Upstream string `json:"upstream"`
+	// KeyParam/KeyEnv (optional): inject a server-side API key as a query
+	// parameter named KeyParam, read from environment variable KeyEnv. Keeps
+	// the key out of the client app and out of the repo. If the env var is
+	// empty the route still works but without the key appended.
+	KeyParam string `json:"key_param,omitempty"`
+	KeyEnv   string `json:"key_env,omitempty"`
 }
 
 // Config is read from a JSON file if one is given, otherwise the built-in
@@ -208,8 +214,10 @@ func loadConfig(path string) (Config, error) {
 func newRouter(routes []Route, transport http.RoundTripper) http.Handler {
 	// Pre-parse upstream URLs.
 	type parsed struct {
-		prefix string
-		u      *url.URL
+		prefix   string
+		u        *url.URL
+		keyParam string
+		keyVal   string // resolved once from the environment; never logged
 	}
 	var table []parsed
 	for _, r := range routes {
@@ -217,7 +225,14 @@ func newRouter(routes []Route, transport http.RoundTripper) http.Handler {
 		if err != nil {
 			log.Fatalf("bad upstream %q: %v", r.Upstream, err)
 		}
-		table = append(table, parsed{prefix: r.Prefix, u: u})
+		p := parsed{prefix: r.Prefix, u: u, keyParam: r.KeyParam}
+		if r.KeyEnv != "" {
+			p.keyVal = os.Getenv(r.KeyEnv)
+			if p.keyVal == "" {
+				log.Printf("route %s: env %s is empty, upstream key not injected", r.Prefix, r.KeyEnv)
+			}
+		}
+		table = append(table, p)
 	}
 
 	proxy := &httputil.ReverseProxy{
@@ -230,6 +245,12 @@ func newRouter(routes []Route, transport http.RoundTripper) http.Handler {
 					req.URL.Host = p.u.Host
 					req.URL.Path = singleJoin(p.u.Path, rest)
 					req.Host = p.u.Host
+					// Inject a server-side API key (e.g. traffic provider) if configured.
+					if p.keyParam != "" && p.keyVal != "" {
+						q := req.URL.Query()
+						q.Set(p.keyParam, p.keyVal)
+						req.URL.RawQuery = q.Encode()
+					}
 					// Do not leak the client IP (nil => ReverseProxy omits it).
 					req.Header["X-Forwarded-For"] = nil
 					req.Header.Set("Accept-Encoding", "identity")
