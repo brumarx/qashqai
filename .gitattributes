@@ -6,6 +6,13 @@
 *.script text eol=lf
 default.script text eol=lf
 
+# Assets web das apps servidas pelo head unit: LF, consistente nos dois lados.
+*.html  text eol=lf
+*.js    text eol=lf
+*.css   text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+
 # Imagens e bundles tratados como binário (sem conversão de fim-de-linha).
 *.ext2  binary
 *.img   binary
