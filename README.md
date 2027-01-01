@@ -10,6 +10,13 @@ moderno** e, por cima disso, **apps e navegação atuais** — com tudo a correr
 > a seguir um writeup público. **Sem** bypass de DRM, mapas licenciados ou
 > serviços online pagos.
 
+> ⚠️ **Antes de mexer no teu rádio, lê isto.** Alterar o sistema de um head unit
+> pode **inutilizá-lo sem recuperação** (*brick*). Faz primeiro o **backup das
+> partições** ([`headunit_backup/`](headunit_backup/)), confirma os MD5 e guarda-o
+> fora do carro. Só foi testado no hardware e firmware do autor: outras versões
+> podem comportar-se de forma diferente. Não mexas no rádio enquanto conduzes.
+> Usa por tua conta e risco.
+
 ---
 
 ## Estado atual
@@ -100,3 +107,12 @@ Material para fins educativos e de investigação sobre hardware próprio. Mexer
 firmware de um head unit pode inutilizá-lo; há sempre o risco de *brick*. Usa por
 tua conta e risco. Nada aqui contorna proteções de conteúdos, mapas licenciados
 ou serviços pagos.
+
+---
+
+## Licença
+
+[MIT](LICENSE) para o código e a documentação deste repositório. Componentes de
+terceiros (por exemplo o Leaflet em `apps/nav/vendor/`, o pacote de certificados
+CA e o material derivado do writeup público em [`flash/`](flash/)) mantêm as
+suas próprias licenças.
